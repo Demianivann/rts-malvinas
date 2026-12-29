@@ -1,0 +1,79 @@
+name: APK Android
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GODOT: "4.8"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Descargar Godot y plantillas
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT}-stable"
+          curl -sSLfo godot.zip "$base/Godot_v${GODOT}-stable_linux.x86_64.zip"
+          curl -sSLfo plantillas.tpz "$base/Godot_v${GODOT}-stable_export_templates.tpz"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT}-stable_linux.x86_64" /usr/local/bin/godot
+          destino="$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          mkdir -p "$destino"
+          unzip -qj plantillas.tpz 'templates/android_*' templates/version.txt -d "$destino"
+          rm godot.zip plantillas.tpz
+
+      - name: Importar y probar
+        run: |
+          godot --headless --path . --import
+          godot --headless --path . -s res://tests/correr.gd | tee pruebas.log
+          grep -q "^FALLAS: 0" pruebas.log
+          ! grep -q "SCRIPT ERROR" pruebas.log
+
+      - name: Clave de firma
+        env:
+          CLAVE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          CLAVE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          clave="$RUNNER_TEMP/firma.keystore"
+          if [ -n "$CLAVE_B64" ]; then
+            echo "$CLAVE_B64" | base64 -d > "$clave"
+            usuario=rtsmalvinas; pass="$CLAVE_PASS"
+          else
+            # Clave de prueba descartable: cambia en cada compilación.
+            usuario=androiddebugkey; pass=android
+            keytool -genkeypair -keystore "$clave" -alias "$usuario" -storepass "$pass" -keypass "$pass" \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Prueba"
+          fi
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$clave" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=$usuario" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=$pass" >> "$GITHUB_ENV"
+
+      - name: Exportar APK
+        run: |
+          mkdir -p ~/.config/godot build
+          cat > ~/.config/godot/editor_settings-${GODOT}.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+          godot --headless --path . --export-debug "Android" build/rts-malvinas.apk
+          test -s build/rts-malvinas.apk
+          ls -lh build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rts-malvinas-apk
+          path: build/rts-malvinas.apk
