@@ -12,7 +12,7 @@ var _barra := Label.new()
 var _aviso := Label.new()
 var _botones := {}
 var _fila := HFlowContainer.new()
-var _panel: PanelContainer
+var _panel: Control
 var _aviso_resta := 0.0
 var _zonas: Array[Control] = []
 
@@ -116,10 +116,36 @@ func cerrar_panel() -> void:
 
 func menu() -> void:
 	mostrar_juego(false)
-	_abrir("RTS MALVINAS", "Darwin y Pradera del Ganso · 28 y 29 de mayo de 1982\nPrototipo: terreno estilizado y valores de juego, no históricos.\n\nElegí tu bando", [
-		["Argentina — defender", func(): elegido.emit(Datos.Bando.ARGENTINA)],
-		["Reino Unido — atacar", func(): elegido.emit(Datos.Bando.REINO_UNIDO)],
-	])
+	cerrar_panel()
+	_panel = Control.new()
+	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var mapa := Archipielago.new()
+	mapa.name = "Mapa"
+	mapa.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel.add_child(mapa)
+	var titulo := Label.new()
+	titulo.text = "RTS MALVINAS\nEscenario: Darwin y Pradera del Ganso · 28 y 29 de mayo de 1982"
+	titulo.position = Vector2(16, 10)
+	titulo.add_theme_constant_override("outline_size", 8)
+	titulo.add_theme_color_override("font_outline_color", Color.BLACK)
+	titulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(titulo)
+	var fila := HBoxContainer.new()
+	fila.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	fila.offset_top = -100
+	fila.offset_bottom = -34
+	fila.alignment = BoxContainer.ALIGNMENT_CENTER
+	fila.add_theme_constant_override("separation", 20)
+	fila.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for o in [["Argentina — defender", Datos.Bando.ARGENTINA], ["Reino Unido — atacar", Datos.Bando.REINO_UNIDO]]:
+		var b := Button.new()
+		b.text = o[0]
+		b.custom_minimum_size = Vector2(380, 66)
+		var bando: int = o[1]
+		b.pressed.connect(func(): elegido.emit(bando))
+		fila.add_child(b)
+	_panel.add_child(fila)
+	_raiz.add_child(_panel)
 
 
 func final(titulo: String, texto: String) -> void:

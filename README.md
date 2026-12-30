@@ -3,13 +3,15 @@
 Prototipo de estrategia en tiempo real sobre la Guerra de Malvinas de 1982, para Android y PC.
 Primer escenario: **Darwin y Pradera del Ganso**. Hecho con **Godot 4.8**.
 
-El terreno es estilizado, los modelos son marcadores armados con primitivas y todos los
-números de las unidades son valores de juego, no datos históricos.
+La costa es la real. El relieve, la vegetación y varios puntos del campo de batalla son
+aproximados; los modelos se generan por código y los números de las unidades son valores de
+juego, no datos históricos.
 
 ## Qué incluye
 
 - Partida de un jugador contra la máquina, eligiendo defender (Argentina) o atacar (Reino Unido).
-- Terreno 3D, niebla de guerra, cobertura, supresión y antiaérea.
+- Mapa estratégico con el archipiélago completo y sus lugares.
+- Terreno 3D sobre la costa real, línea punteada de las órdenes, niebla de guerra, cobertura, supresión y antiaérea.
 - Suministros y combustible: depósito, camión de abastecimiento y refuerzos.
 - Posiciones defensivas que cava la infantería.
 - Apoyo aéreo: Pucará o Harrier GR.3.
@@ -48,7 +50,14 @@ xvfb-run -a godot --path . -s res://tests/pantalla.gd -- /tmp   # toques, clics 
 
 ## Carpetas
 
-- `datos/` fichas de unidades.
+- `datos/` fichas de unidades, costa y coordenadas.
 - `scripts/sim/` reglas, mapa e IA, sin nada visual.
 - `scripts/view/` cámara, terreno, unidades, interfaz y controles.
 - `docs/` decisiones provisorias y estado del catálogo histórico.
+
+## Datos y atribuciones
+
+- Costa: © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright), licencia
+  ODbL, obtenida del paquete `@geo-maps/earth-lands-1m` 0.6.0 (datos de 2017). Se conservaron
+  solo los contornos exteriores de las islas.
+- Coordenadas de lugares: fuentes web secundarias, ver `datos/lugares.json`.

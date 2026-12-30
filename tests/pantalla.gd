@@ -68,19 +68,30 @@ func _boton(nombre: String) -> void:
 func _correr() -> void:
 	await _cuadros()
 	await _capturar("1_menu")
+	var mapa: Archipielago = main.hud.find_child("Mapa", true, false)
+	mapa.zoom = 4.0
+	mapa.centro = Vector2(-58.3, -51.68)
+	mapa.queue_redraw()
+	await _capturar("1b_mapa_cerca")
 	main.empezar(Datos.Bando.ARGENTINA, 3)
 	main.pausado = true
-	main.camara.foco = Vector2(23, 58)
-	main.camara.distancia = 18.0
+	main.camara.foco = Vector2(27, 60)
+	main.camara.distancia = 16.0
 	main.camara.aplicar()
 	await _capturar("2_despliegue")
 
 	var u: Unidad = main.juego.de_bando(Datos.Bando.ARGENTINA).filter(func(x): return x.tipo == "infanteria")[-1]
+	main.camara.foco = u.pos + Vector2(1, 0)
+	main.camara.aplicar()
+	await _cuadros()
 	await _tocar(_en_pantalla(u))
 	_ok(main.seleccion == [u.id], "tocar una unidad la selecciona")
-	var destino := _en_pantalla(u) + Vector2(150, -40)
+	var destino := _en_pantalla(u) + Vector2(-260, -170)
 	await _tocar(destino)
 	_ok(u.orden == Unidad.Orden.AVANZAR and not u.camino.is_empty(), "tocar el terreno ordena avanzar")
+	await _cuadros()
+	_ok(main.trayectos._trazos["mover"].instance_count > 0, "se ve la línea punteada de la orden")
+	await _capturar("2b_linea")
 
 	var foco: Vector2 = main.camara.foco
 	await _toque(Vector2(640, 360), true)
@@ -124,7 +135,7 @@ func _correr() -> void:
 
 	# Partida avanzada con la máquina en los dos bandos.
 	var rival := IA.new(Datos.Bando.ARGENTINA)
-	for i in 1700:
+	for i in 1250:
 		rival.paso(main.juego, Juego.PASO)
 		main.ia.paso(main.juego, Juego.PASO)
 		main.juego.paso(Juego.PASO)
@@ -134,9 +145,20 @@ func _correr() -> void:
 		if x.pos.y > frente.y:
 			frente = x.pos
 	main.camara.foco = frente
-	main.camara.distancia = 17.0
+	main.camara.distancia = 13.0
 	main.camara.aplicar()
 	await _capturar("4_combate")
+	# Algunos cuadros en marcha para ver disparos y explosiones.
+	main.pausado = false
+	main.seleccion = main.juego.de_bando(Datos.Bando.ARGENTINA).map(func(x): return x.id)
+	main.efectos.explosion(frente + Vector2(2, 1), 1.8)
+	main.efectos.proyectil(frente + Vector2(-6, 6), frente + Vector2(-2, -1), 1.4)
+	await create_timer(0.65).timeout
+	print("    dibujo: %d llamadas, %d primitivas" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	await _capturar("4b_explosiones")
+	main.pausado = true
 	main.camara.distancia = 55.0
 	main.camara.foco = Vector2(24, 40)
 	main.camara.aplicar()

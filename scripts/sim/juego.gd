@@ -31,8 +31,8 @@ var darwin_tomado := false
 var aereo_listo := {Datos.Bando.ARGENTINA: 40.0, Datos.Bando.REINO_UNIDO: 20.0}
 var ataques: Array[Dictionary] = []
 var depositos := {
-	Datos.Bando.ARGENTINA: {"pos": Vector2(20.5, 65.5), "suministros": 320.0, "combustible": 200.0},
-	Datos.Bando.REINO_UNIDO: {"pos": Vector2(27.5, 2.5), "suministros": 420.0, "combustible": 260.0},
+	Datos.Bando.ARGENTINA: {"pos": Vector2(24.5, 66.5), "suministros": 320.0, "combustible": 200.0},
+	Datos.Bando.REINO_UNIDO: {"pos": Vector2(31.5, 2.5), "suministros": 420.0, "combustible": 260.0},
 }
 ## Posiciones defensivas cavadas: {"pos", "bando"}.
 var posiciones: Array[Dictionary] = []
@@ -64,26 +64,28 @@ func _init(semilla: int = 1982, desplegar: bool = true) -> void:
 func _desplegar() -> void:
 	var arg := Datos.Bando.ARGENTINA
 	var gb := Datos.Bando.REINO_UNIDO
-	for p in [Vector2(20, 38), Vector2(30, 39), Vector2(13, 37), Vector2(31, 46), Vector2(22, 49),
-			Vector2(20, 60)]:
+	var darwin := Mapa.en_grilla("Darwin")
+	var pradera := Mapa.en_grilla("Pradera del Ganso")
+	for p in [Vector2(24, 39), Vector2(34, 40), Vector2(19, 39), darwin + Vector2(-1, 0),
+			pradera + Vector2(-1, -2)]:
 		crear("infanteria", arg, p)
-	for p in [Vector2(25, 38), Vector2(19, 56)]:
+	for p in [Vector2(29, 39), Vector2(18, 41), pradera + Vector2(-3, -5)]:
 		crear("ametralladora", arg, p)
-	crear("mortero", arg, Vector2(27, 44))
-	crear("artilleria", arg, Vector2(22, 64))
-	crear("antiaerea", arg, Vector2(15, 54))
-	crear("camion", arg, Vector2(21, 63))
+	crear("mortero", arg, Vector2(30, 44))
+	crear("artilleria", arg, pradera + Vector2(0, 3))
+	crear("antiaerea", arg, Vector2(20, 57))
+	crear("camion", arg, pradera + Vector2(-1, 2))
 	for u in de_bando(arg):
 		if u.ficha()["cava"]:
 			posiciones.append({"pos": u.pos, "bando": arg})
-	for i in 10:
-		crear("infanteria", gb, Vector2(17 + (i % 5) * 3.5, 4 + (i / 5) * 3))
-	for p in [Vector2(20, 9), Vector2(24, 9), Vector2(30, 6)]:
+	for i in 12:
+		crear("infanteria", gb, Vector2(23 + (i % 6) * 3, 4 + (i / 6) * 3))
+	for p in [Vector2(27, 9), Vector2(31, 9), Vector2(37, 6)]:
 		crear("ametralladora", gb, p)
-	crear("mortero", gb, Vector2(22, 3))
-	crear("mortero", gb, Vector2(27, 3))
-	crear("artilleria", gb, Vector2(24, 1))
-	crear("camion", gb, Vector2(29, 3))
+	crear("mortero", gb, Vector2(29, 3))
+	crear("mortero", gb, Vector2(34, 3))
+	crear("artilleria", gb, Vector2(31, 1))
+	crear("camion", gb, Vector2(36, 3))
 
 
 func crear(tipo: String, bando: int, donde: Vector2) -> Unidad:
@@ -132,7 +134,7 @@ func ordenar_mover(ids: Array, destino: Vector2, avanzar: bool = true) -> void:
 		u.orden = Unidad.Orden.AVANZAR if avanzar else Unidad.Orden.MOVER
 		u.objetivo = 0
 		u.cavando = -1.0
-		u.camino = mapa.camino(u.pos, destino + hueco * 1.3)
+		u.camino = mapa.camino(u.pos, destino + hueco * 1.8)
 		u.destino = u.camino[-1] if not u.camino.is_empty() else u.pos
 
 

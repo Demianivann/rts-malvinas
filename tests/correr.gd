@@ -31,34 +31,36 @@ func _correr(j: Juego, segundos: float, ias: Array = []) -> void:
 
 func _mapa() -> void:
 	var m := Mapa.new()
-	_ok(m.transitable(Vector2i(24, 4)) and not m.transitable(Vector2i(0, 4)), "tierra y agua")
-	var c := m.camino(Vector2(24, 4), Vector2(20, 61))
-	_ok(c.size() > 40 and c[-1].distance_to(Vector2(20.5, 61.5)) < 0.1, "hay camino hasta Pradera del Ganso")
+	var pradera: Vector2 = m.lugares["Pradera del Ganso"].centro
+	_ok(m.transitable(Mapa.celda_de(pradera)) and m.transitable(Mapa.celda_de(m.lugares["Darwin"].centro)), "Darwin y Pradera del Ganso caen en tierra")
+	_ok(not m.transitable(Vector2i(8, 36)) and not m.transitable(Vector2i(44, 66)), "hay agua a los dos lados del istmo")
+	var c := m.camino(Vector2(30, 5), pradera)
+	_ok(c.size() > 40 and c[-1].distance_to(pradera) < 1.5, "hay camino hasta Pradera del Ganso")
 	var seco := true
 	for p in c:
 		seco = seco and m.transitable(Mapa.celda_de(p))
 	_ok(seco, "el camino no cruza agua")
-	_ok(m.transitable(m.cercana(Vector2i(0, 30))), "un toque en el mar va a la costa")
+	_ok(m.transitable(m.cercana(Vector2i(2, 36))), "un toque en el mar va a la costa")
 
 
 func _combate() -> void:
 	var j := Juego.new(1, false)
-	var a := j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(24, 20))
-	var b := j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(24, 17))
+	var a := j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(31, 20))
+	var b := j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(31, 17))
 	_correr(j, 5.0)
 	_ok(a.vida < 160.0 and b.vida < 160.0, "dos secciones en alcance se disparan")
 	j = Juego.new(1, false)
-	a = j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(24, 30))
-	b = j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(24, 10))
-	j.ordenar_mover([b.id], Vector2(24, 16), false)
+	a = j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(31, 26))
+	b = j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(31, 8))
+	j.ordenar_mover([b.id], Vector2(31, 14), false)
 	_correr(j, 12.0)
-	_ok(b.pos.distance_to(Vector2(24.5, 16.5)) < 0.5 and b.orden == Unidad.Orden.QUIETA, "una orden de mover llega a destino")
+	_ok(b.pos.distance_to(Vector2(31.5, 14.5)) < 0.5 and b.orden == Unidad.Orden.QUIETA, "una orden de mover llega a destino")
 
 
 func _niebla() -> void:
 	var j := Juego.new(1, false)
-	j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(24, 60))
-	var b := j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(24, 10))
+	j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(26, 61))
+	var b := j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(31, 8))
 	j.actualizar_vision()
 	_ok(not j.se_ve(Datos.Bando.ARGENTINA, b), "el enemigo lejano no se ve")
 	_ok(j.se_ve(Datos.Bando.REINO_UNIDO, b), "las tropas propias siempre se ven")
@@ -66,8 +68,8 @@ func _niebla() -> void:
 
 func _aereo() -> void:
 	var j := Juego.new(1, false)
-	var b := j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(24, 20))
-	j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(24, 60))
+	var b := j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(31, 20))
+	j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(26, 61))
 	_ok(not j.pedir_aereo(Datos.Bando.ARGENTINA, b.pos), "el avión no está al empezar")
 	j.aereo_listo[Datos.Bando.ARGENTINA] = 0.0
 	_ok(j.pedir_aereo(Datos.Bando.ARGENTINA, b.pos), "se puede pedir cuando está listo")
@@ -78,13 +80,13 @@ func _aereo() -> void:
 
 func _objetivos() -> void:
 	var j := Juego.new(1, false)
-	j.crear("infanteria", Juego.DEFENSOR, Vector2(30, 5))
-	j.crear("infanteria", Juego.ATACANTE, Vector2(20, 61))
+	j.crear("infanteria", Juego.DEFENSOR, Vector2(31, 4))
+	j.crear("infanteria", Juego.ATACANTE, Vector2(26, 62))
 	_correr(j, Juego.TOMA_NECESARIA + 1.0)
 	_ok(j.ganador == Juego.ATACANTE, "tomar Pradera del Ganso gana la partida")
 	j = Juego.new(1, false)
-	j.crear("infanteria", Juego.DEFENSOR, Vector2(20, 61))
-	j.crear("infanteria", Juego.ATACANTE, Vector2(24, 2))
+	j.crear("infanteria", Juego.DEFENSOR, Vector2(26, 62))
+	j.crear("infanteria", Juego.ATACANTE, Vector2(31, 2))
 	j.tiempo = Juego.DURACION - 0.1
 	_correr(j, 1.0)
 	_ok(j.ganador == Juego.DEFENSOR, "resistir hasta el final gana la defensa")
@@ -93,20 +95,20 @@ func _objetivos() -> void:
 func _logistica() -> void:
 	var arg := Datos.Bando.ARGENTINA
 	var j := Juego.new(1, false)
-	j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(30, 5))
+	j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(31, 4))
 	var u := j.crear("infanteria", arg, j.depositos[arg].pos)
 	u.municion = 0
 	var antes: float = j.depositos[arg].suministros
 	_correr(j, 20.0)
 	_ok(u.municion > 0 and j.depositos[arg].suministros < antes, "el depósito repone munición y descuenta suministros")
-	u = j.crear("infanteria", arg, Vector2(24, 30))
+	u = j.crear("infanteria", arg, Vector2(31, 26))
 	u.municion = 0
-	var c := j.crear("camion", arg, Vector2(24, 31))
+	var c := j.crear("camion", arg, Vector2(31, 27))
 	_correr(j, 20.0)
 	_ok(u.municion > 0 and c.carga < Juego.CARGA_CAMION, "el camión abastece en el frente")
 	c.combustible = 0.0
 	var donde := c.pos
-	j.ordenar_mover([c.id], Vector2(24, 20), false)
+	j.ordenar_mover([c.id], Vector2(31, 20), false)
 	_correr(j, 5.0)
 	_ok(c.pos == donde and c.viva(), "sin combustible no se mueve, pero no desaparece")
 	_ok(j.ordenar_cavar([u.id]) == 1, "se puede ordenar cavar")

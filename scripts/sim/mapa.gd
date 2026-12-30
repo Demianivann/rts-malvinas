@@ -1,5 +1,5 @@
-## Terreno del escenario. Geografía estilizada del istmo de Darwin:
-## es una aproximación jugable, todavía no sale de un modelo de elevación real.
+## Terreno del escenario. La costa es la real del istmo de Darwin (OpenStreetMap),
+## a 125 m por celda. Relieve, matorral y turba siguen siendo aproximados.
 class_name Mapa
 extends RefCounted
 
@@ -7,6 +7,13 @@ enum Terreno { AGUA, PASTO, TURBA, COLINA, MATORRAL, CASAS, PISTA, SENDERO }
 
 const ANCHO := 48
 const ALTO := 72
+## Recorte geográfico del escenario, en grados. Las celdas resultan cuadradas.
+const OESTE := -59.02
+const ESTE := -58.933
+const NORTE := -51.757
+const SUR := -51.838
+## Subdivisiones por celda de la máscara de costa (para dibujarla con detalle).
+const FINO := 3
 
 ## Costo de movimiento (1 = normal). El agua no se puede cruzar.
 const COSTO := {
@@ -22,49 +29,105 @@ var celdas := PackedByteArray()
 var astar := AStarGrid2D.new()
 
 ## Zonas de objetivo: centro y radio, en celdas.
-var lugares := {
-	"Darwin": {"centro": Vector2(31, 47), "radio": 4.0},
-	"Pradera del Ganso": {"centro": Vector2(20, 61), "radio": 5.0},
-}
-var rotulos := {
-	"Darwin": Vector2(31, 45), "Pradera del Ganso": Vector2(20, 58),
-	"Aeródromo (BAM Cóndor)": Vector2(16, 51), "Boca House": Vector2(11, 37),
-	"Colina Darwin": Vector2(27, 36), "Casa Burntside": Vector2(28, 8),
-}
-
-# Costa oeste y este del istmo: pares [fila, columna] interpolados.
-const _OESTE := [[0, 9], [10, 7], [22, 12], [36, 6], [46, 9], [54, 6], [66, 10], [71, 16]]
-const _ESTE := [[0, 38], [12, 41], [24, 34], [34, 39], [46, 37], [54, 31], [62, 33], [71, 27]]
+var lugares := {}
+var rotulos := {}
+## Máscara de tierra con FINO subdivisiones por celda.
+var tierra_fina := PackedByteArray()
+## Recorrido del sendero principal, para dibujarlo.
+var sendero := PackedVector2Array()
+static var _cache_fina := PackedByteArray()
 
 
 func _init() -> void:
 	celdas.resize(ANCHO * ALTO)
+	tierra_fina = _mascara_costa()
 	for y in ALTO:
-		var oeste := _interpolar(_OESTE, y)
-		var este := _interpolar(_ESTE, y)
 		for x in ANCHO:
-			celdas[y * ANCHO + x] = Terreno.PASTO if x >= oeste and x <= este else Terreno.AGUA
-	_mancha(Vector2(18, 14), 6, 4, Terreno.TURBA)
-	_mancha(Vector2(32, 22), 4, 5, Terreno.TURBA)
-	_mancha(Vector2(14, 44), 4, 3, Terreno.TURBA)
-	_mancha(Vector2(26, 54), 5, 3, Terreno.TURBA)
-	_mancha(Vector2(26, 36), 7, 3, Terreno.COLINA)
-	_mancha(Vector2(15, 30), 4, 3, Terreno.COLINA)
-	_mancha(Vector2(22, 10), 3, 2, Terreno.COLINA)
+			var secas := 0
+			for dy in FINO:
+				for dx in FINO:
+					secas += tierra_fina[(y * FINO + dy) * ANCHO * FINO + x * FINO + dx]
+			celdas[y * ANCHO + x] = Terreno.PASTO if secas * 2 >= FINO * FINO else Terreno.AGUA
+	var darwin := en_grilla("Darwin")
+	var pradera := en_grilla("Pradera del Ganso")
+	lugares = {
+		"Darwin": {"centro": darwin, "radio": 4.0},
+		"Pradera del Ganso": {"centro": pradera, "radio": 5.0},
+	}
+	# Los que no tienen coordenada documentada van ubicados a ojo.
+	rotulos = {
+		"Darwin": darwin, "Pradera del Ganso": pradera,
+		"Aeródromo (BAM Cóndor)": Vector2(20, 57), "Boca House (aprox.)": Vector2(18, 40),
+		"Colina Darwin (aprox.)": Vector2(30, 36), "Casa Burntside (aprox.)": Vector2(30, 7),
+	}
+	_mancha(Vector2(24, 14), 6, 4, Terreno.TURBA)
+	_mancha(Vector2(38, 22), 4, 5, Terreno.TURBA)
+	_mancha(Vector2(24, 46), 4, 3, Terreno.TURBA)
+	_mancha(Vector2(22, 58), 4, 2, Terreno.TURBA)
+	_mancha(Vector2(31, 36), 5, 3, Terreno.COLINA)
+	_mancha(Vector2(22, 30), 4, 3, Terreno.COLINA)
+	_mancha(Vector2(34, 10), 3, 2, Terreno.COLINA)
 	# Línea de matorral (aulagas) que cruza el istmo.
-	for x in range(18, 36):
+	for x in range(18, 40):
 		if x % 7 != 3:
-			_poner(x, 40 + (1 if x > 27 else 0), Terreno.MATORRAL)
-	_mancha(Vector2(31, 30), 2, 2, Terreno.MATORRAL)
-	for p in [Vector2(30, 46), Vector2(32, 48), Vector2(33, 46), Vector2(11, 38), Vector2(28, 9),
-			Vector2(19, 60), Vector2(21, 60), Vector2(18, 62), Vector2(22, 63), Vector2(20, 64)]:
+			_poner(x, 41 + (1 if x > 30 else 0), Terreno.MATORRAL)
+	_mancha(Vector2(38, 30), 2, 2, Terreno.MATORRAL)
+	for p in [darwin, darwin + Vector2(-1, 2), darwin + Vector2(1, -2), Vector2(18, 40), Vector2(30, 8),
+			pradera, pradera + Vector2(-2, 0), pradera + Vector2(-3, 2), pradera + Vector2(0, -2),
+			pradera + Vector2(-2, 3)]:
 		_mancha(p, 1, 1, Terreno.CASAS)
 	for i in 12:
-		_poner(11 + i, 53 - i / 3, Terreno.PISTA)
-		_poner(11 + i, 54 - i / 3, Terreno.PISTA)
-	_sendero([Vector2(28, 0), Vector2(27, 14), Vector2(23, 24), Vector2(22, 34), Vector2(24, 44),
-		Vector2(30, 47), Vector2(25, 55), Vector2(20, 61)])
+		_poner(15 + i, 59 - i / 3, Terreno.PISTA)
+		_poner(15 + i, 60 - i / 3, Terreno.PISTA)
+	sendero = PackedVector2Array([Vector2(30, 0), Vector2(31, 14), Vector2(27, 26), Vector2(26, 34), Vector2(27, 42),
+		darwin, Vector2(29, 52), pradera])
+	_sendero(sendero)
 	_preparar_astar()
+
+
+## Posición de un lugar real en celdas del escenario.
+static func en_grilla(nombre: String) -> Vector2:
+	var c: Array = Geo.lugares()[nombre]
+	return Vector2((c[1] - OESTE) / (ESTE - OESTE) * ANCHO, (NORTE - c[0]) / (NORTE - SUR) * ALTO)
+
+
+static func _mascara_costa() -> PackedByteArray:
+	if _cache_fina.is_empty():
+		_cache_fina = mascara(Rect2i(0, 0, ANCHO, ALTO), FINO)
+	return _cache_fina
+
+
+## Máscara de tierra de una zona, dada en celdas, con `sub` muestras por celda.
+static func mascara(zona: Rect2i, sub: int) -> PackedByteArray:
+	var paso_lon := (ESTE - OESTE) / ANCHO
+	var paso_lat := (NORTE - SUR) / ALTO
+	var oeste := OESTE + zona.position.x * paso_lon
+	var norte := NORTE - zona.position.y * paso_lat
+	var limites := Rect2(oeste, norte - zona.size.y * paso_lat, zona.size.x * paso_lon, zona.size.y * paso_lat)
+	var an := zona.size.x * sub
+	var al := zona.size.y * sub
+	var m := PackedByteArray()
+	m.resize(an * al)
+	for isla in Geo.islas():
+		var r := Rect2(isla[0], Vector2.ZERO)
+		for p in isla:
+			r = r.expand(p)
+		if not r.intersects(limites):
+			continue
+		# Barrido por filas: se llena entre cruces alternos del contorno.
+		for y in al:
+			var lat: float = norte - (y + 0.5) / sub * paso_lat
+			var cruces := PackedFloat64Array()
+			for i in isla.size():
+				var a := isla[i]
+				var b := isla[(i + 1) % isla.size()]
+				if (a.y > lat) != (b.y > lat):
+					cruces.append((a.x + (lat - a.y) / (b.y - a.y) * (b.x - a.x) - oeste) / paso_lon * sub)
+			cruces.sort()
+			for i in range(0, cruces.size() - 1, 2):
+				for x in range(maxi(0, ceili(cruces[i] - 0.5)), mini(an, floori(cruces[i + 1] - 0.5) + 1)):
+					m[y * an + x] = 1
+	return m
 
 
 func dentro(c: Vector2i) -> bool:
@@ -127,14 +190,6 @@ func _preparar_astar() -> void:
 				astar.set_point_solid(c)
 
 
-static func _interpolar(puntos: Array, y: int) -> float:
-	for i in puntos.size() - 1:
-		if y <= puntos[i + 1][0]:
-			var t: float = float(y - puntos[i][0]) / (puntos[i + 1][0] - puntos[i][0])
-			return lerpf(puntos[i][1], puntos[i + 1][1], t)
-	return puntos[-1][1]
-
-
 func _poner(x: int, y: int, t: int) -> void:
 	if dentro(Vector2i(x, y)) and celdas[y * ANCHO + x] != Terreno.AGUA:
 		celdas[y * ANCHO + x] = t
@@ -147,7 +202,7 @@ func _mancha(centro: Vector2, rx: int, ry: int, t: int) -> void:
 				_poner(int(centro.x) + dx, int(centro.y) + dy, t)
 
 
-func _sendero(puntos: Array) -> void:
+func _sendero(puntos: PackedVector2Array) -> void:
 	for i in puntos.size() - 1:
 		var a: Vector2 = puntos[i]
 		var b: Vector2 = puntos[i + 1]

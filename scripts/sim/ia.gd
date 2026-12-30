@@ -2,11 +2,11 @@
 class_name IA
 extends RefCounted
 
-const RUTA := [Vector2(25, 26), Vector2(24, 36), Vector2(30, 47), Vector2(24, 54), Vector2(20, 61)]
+const RUTA := [Vector2(30, 26), Vector2(28, 36), Vector2(33, 45), Vector2(29, 53), Vector2(26, 62)]
 const APOYO := ["mortero", "artilleria", "camion"]
 
 ## Segundos mínimos en cada etapa del avance.
-const ESPERA := 70.0
+const ESPERA := 60.0
 
 var bando: int
 var _reloj := 3.0

@@ -13,6 +13,8 @@ var pausado := false
 var mundo := Node3D.new()
 var terreno: Terreno3D
 var camara: CamaraRTS
+var efectos: Efectos
+var trayectos: Trayectos
 var hud := Hud.new()
 var recuadro := ReferenceRect.new()
 
@@ -54,24 +56,28 @@ func empezar(bando: int, semilla: int = -1) -> void:
 	var entorno := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("8d99a3")
+	e.background_color = Color("8795a0")
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("aeb8c4")
-	e.ambient_light_energy = 1.1
+	e.ambient_light_color = Color("9fb0c6")
+	e.ambient_light_energy = 1.0
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 1.25
+	e.tonemap_white = 4.0
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
-	e.fog_light_color = Color("8d99a3")
-	e.fog_depth_begin = 45.0
-	e.fog_depth_end = 140.0
+	e.fog_light_color = Color("95a2ab")
+	e.fog_depth_begin = 40.0
+	e.fog_depth_end = 150.0
 	entorno.environment = e
 	mundo.add_child(entorno)
+	# Sol bajo de otoño: sombras largas.
 	var sol := DirectionalLight3D.new()
-	sol.rotation_degrees = Vector3(-35, -40, 0)
-	sol.light_color = Color("ffe9c9")
-	sol.light_energy = 1.1
+	sol.rotation_degrees = Vector3(-30, -48, 0)
+	sol.light_color = Color("ffebd0")
+	sol.light_energy = 1.35
 	sol.shadow_enabled = true
-	sol.shadow_opacity = 0.7
-	sol.directional_shadow_max_distance = 70.0
+	sol.shadow_opacity = 0.75
+	sol.directional_shadow_max_distance = 55.0
 	mundo.add_child(sol)
 
 	terreno = Terreno3D.new()
@@ -79,13 +85,20 @@ func empezar(bando: int, semilla: int = -1) -> void:
 	terreno.construir(juego.mapa)
 	camara = CamaraRTS.new()
 	camara.terreno = terreno
-	camara.foco = Vector2(24, 52) if bando == Datos.Bando.ARGENTINA else Vector2(24, 12)
+	camara.foco = Vector2(27, 57) if bando == Datos.Bando.ARGENTINA else Vector2(30, 10)
+	camara.distancia = 19.0
 	mundo.add_child(camara)
 	camara.make_current()
 	_marcas = Node3D.new()
 	mundo.add_child(_marcas)
+	efectos = Efectos.new()
+	efectos.terreno = terreno
+	mundo.add_child(efectos)
+	trayectos = Trayectos.new()
+	trayectos.terreno = terreno
+	mundo.add_child(trayectos)
 	for nombre in juego.mapa.rotulos:
-		_rotulo(nombre, juego.mapa.rotulos[nombre], 22, Color("e8e4d4"))
+		_rotulo(nombre, juego.mapa.rotulos[nombre], 18, Color("e8e4d4"))
 	_dibujar_deposito(juego.depositos[jugador].pos)
 
 	hud.cerrar_panel()
@@ -182,12 +195,16 @@ func _sincronizar() -> void:
 			mundo.add_child(f)
 			_fichas[u.id] = f
 		var nueva := terreno.punto(u.pos)
-		var paso := nueva - f.position
-		if Vector2(paso.x, paso.z).length() > 0.005:
-			f.cuerpo.rotation.y = atan2(-paso.x, -paso.z)
+		var paso := Vector2(nueva.x - f.position.x, nueva.z - f.position.z)
+		var avanzo := paso.length() > 0.004 and f.position != Vector3.ZERO
+		if avanzo and not u.camino.is_empty():
+			f.mirar(paso)
 		f.position = nueva
+		var cubierto := juego.posicion_en(u.pos) or u.suprimida()
+		f.animar(0.0 if pausado else get_process_delta_time(), avanzo, cubierto)
 		f.visible = juego.se_ve(jugador, u)
 		f.actualizar(u, u.id in seleccion, u.bando == jugador)
+	trayectos.actualizar(juego, seleccion)
 	# Posiciones cavadas: las enemigas solo si están a la vista.
 	if juego.posiciones.size() > _posiciones_dibujadas:
 		for i in range(_posiciones_dibujadas, juego.posiciones.size()):
@@ -208,8 +225,13 @@ func _dibujar_posicion(o: Dictionary) -> void:
 		var a := lerpf(PI * 0.05, PI * 0.95, i / 8.0)
 		# El parapeto mira hacia el enemigo.
 		var frente := -1.0 if o.bando == Juego.DEFENSOR else 1.0
-		var saco := Formas.caja(n, Vector3(0.24, 0.14, 0.15), Vector3(cos(a) * 0.68, 0.09, sin(a) * 0.68 * frente), Color("6e6247"))
-		saco.rotation.y = -a * frente + PI / 2
+		var saco := CapsuleMesh.new()
+		saco.radius = 0.075
+		saco.height = 0.27
+		saco.radial_segments = 6
+		saco.rings = 2
+		var m := Formas.malla(n, saco, Vector3(cos(a) * 0.7, 0.07, sin(a) * 0.7 * frente), Color("77694a"))
+		m.rotation = Vector3(0, -a * frente, PI / 2)
 	_marcas.add_child(n)
 
 
@@ -248,15 +270,17 @@ func _efectos() -> void:
 			"tiro":
 				var ve_desde := juego.celda_visible(jugador, Mapa.celda_de(s.desde))
 				var ve_hasta := juego.celda_visible(jugador, Mapa.celda_de(s.hasta))
-				if ve_desde and ve_hasta and s.area == 0.0:
-					_trazo(s.desde, s.hasta)
-				if ve_hasta and s.area > 0.0:
-					_estallido(s.hasta, s.area)
+				_orientar(s.desde, s.hasta)
+				if s.area > 0.0:
+					if ve_hasta:
+						efectos.proyectil(s.desde if ve_desde else s.hasta + (s.desde - s.hasta).limit_length(5.0), s.hasta, s.area)
+				elif ve_desde and ve_hasta:
+					efectos.disparo(s.desde, s.hasta)
 			"bomba":
-				_estallido(s.pos, 1.8)
+				efectos.explosion(s.pos, 2.0)
 			"aereo":
 				if s.bando == jugador:
-					_pasada(s.pos)
+					efectos.avion(s.pos, s.bando, Juego.DEMORA_AEREA)
 					hud.avisar("%s en camino" % Datos.BANDOS[s.bando].avion)
 			"abortado":
 				if s.bando == jugador:
@@ -268,53 +292,11 @@ func _efectos() -> void:
 					hud.avisar("%s fuera de combate" % Datos.tipos()[s.tipo].nombre)
 
 
-func _temporal(n: Node3D, segundos: float) -> void:
-	_marcas.add_child(n)
-	get_tree().create_timer(segundos).timeout.connect(func():
-		if is_instance_valid(n):
-			n.queue_free())
-
-
-func _trazo(a: Vector2, b: Vector2) -> void:
-	var desde := terreno.punto(a, 0.3)
-	var hasta := terreno.punto(b, 0.25)
-	if desde.distance_to(hasta) < 0.3:
-		return
-	var n := Node3D.new()
-	var c := BoxMesh.new()
-	c.size = Vector3(0.035, 0.035, desde.distance_to(hasta))
-	Formas.malla(n, c, Vector3.ZERO, Color("ffe08a"), true)
-	n.look_at_from_position((desde + hasta) / 2.0, hasta)
-	_temporal(n, 0.08)
-
-
-func _estallido(p: Vector2, radio: float) -> void:
-	var n := Node3D.new()
-	n.position = terreno.punto(p, 0.2)
-	var esfera := SphereMesh.new()
-	esfera.radius = radio * 0.45
-	esfera.height = radio * 0.6
-	esfera.radial_segments = 10
-	esfera.rings = 5
-	Formas.malla(n, esfera, Vector3.ZERO, Color(0.32, 0.27, 0.2, 0.75), true)
-	n.scale = Vector3.ONE * 0.3
-	_temporal(n, 0.7)
-	n.create_tween().tween_property(n, "scale", Vector3.ONE * 1.3, 0.7)
-
-
-func _pasada(p: Vector2) -> void:
-	var n := Node3D.new()
-	var gris := Color("6c747a")
-	Formas.caja(n, Vector3(0.3, 0.25, 1.8), Vector3.ZERO, gris)
-	Formas.caja(n, Vector3(2.0, 0.07, 0.5), Vector3(0, 0, 0.1), gris)
-	Formas.caja(n, Vector3(0.8, 0.07, 0.25), Vector3(0, 0, 0.8), gris)
-	var frente := -1.0 if jugador == Juego.DEFENSOR else 1.0
-	var centro := terreno.punto(p, 4.0)
-	var desde := centro - Vector3(0, 0, 30 * frente)
-	n.position = desde
-	n.rotation.y = 0.0 if frente < 0 else PI
-	_temporal(n, Juego.DEMORA_AEREA * 2.0)
-	n.create_tween().tween_property(n, "position", centro + Vector3(0, 0, 30 * frente), Juego.DEMORA_AEREA * 2.0)
+## La unidad que dispara mira hacia su blanco.
+func _orientar(desde: Vector2, hasta: Vector2) -> void:
+	for u in juego.unidades:
+		if u.pos == desde and _fichas.has(u.id):
+			_fichas[u.id].mirar(hasta - desde)
 
 
 # --- Órdenes ---
