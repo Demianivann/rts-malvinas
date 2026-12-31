@@ -17,6 +17,7 @@ var supresion := 0.0
 ## Segundos que lleva detenida (las armas de apoyo necesitan asentarse).
 var detenida := 0.0
 var municion := 0
+var humos := 0
 var combustible := 0.0
 ## Suministros que lleva un camión.
 var carga := 0.0

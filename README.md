@@ -13,7 +13,8 @@ juego, no datos históricos.
 - Mapa estratégico con el archipiélago completo y sus lugares.
 - Terreno 3D sobre la costa real, línea punteada de las órdenes, niebla de guerra, cobertura, supresión y antiaérea.
 - Suministros y combustible: depósito, camión de abastecimiento y refuerzos.
-- Posiciones defensivas que cava la infantería.
+- Posiciones defensivas que cava la infantería y granadas de humo.
+- Sonido sintetizado y modo de gráficos bajos.
 - Apoyo aéreo: Pucará o Harrier GR.3.
 
 **Objetivo:** el atacante gana si toma Pradera del Ganso y la sostiene 30 segundos; el
@@ -23,7 +24,7 @@ defensor gana si resiste 15 minutos.
 
 | Acción | Celular | PC |
 |---|---|---|
-| Elegir una unidad | tocarla | clic |
+| Elegir una unidad | tocarla, o su tarjeta | clic |
 | Elegir varias | botón *Recuadro* y arrastrar, o *Todos* | arrastrar |
 | Mover o atacar | tocar terreno o enemigo | clic derecho |
 | Mover la cámara | arrastrar, o tocar el minimapa | WASD, botón central |

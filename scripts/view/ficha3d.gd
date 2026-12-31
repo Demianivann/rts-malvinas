@@ -68,7 +68,11 @@ func animar(delta: float, avanzo: bool, a_cubierto: bool) -> void:
 func actualizar(u: Unidad, elegida: bool, propia: bool) -> void:
 	aro.material_override = Formas.material(Color("f6e85a") if elegida else Color(Datos.BANDOS[u.bando].color, 0.65), true)
 	aro.visible = elegida or u.vida > 0.0
-	var barras := ceili(5.0 * u.vida / u.ficha()["vida"])
+	var fraccion: float = u.vida / u.ficha()["vida"]
+	var quedan := ceili(_soldados.size() * fraccion)
+	for i in _soldados.size():
+		_soldados[i].visible = i < quedan
+	var barras := ceili(5.0 * fraccion)
 	var texto: String = u.ficha()["sigla"] + " " + "▪".repeat(barras)
 	if propia:
 		if u.ficha()["municion"] > 0 and u.municion < u.ficha()["municion"] * 0.25:

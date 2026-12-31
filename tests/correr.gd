@@ -11,6 +11,7 @@ func _init() -> void:
 	_aereo()
 	_objetivos()
 	_logistica()
+	_humo()
 	_partidas_completas()
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)
@@ -119,6 +120,18 @@ func _logistica() -> void:
 	_ok(is_equal_approx(vida - u.vida, 40.0 * (1.0 - Juego.COBERTURA_POSICION)), "la posición reduce el daño")
 	var n := j.de_bando(arg).size()
 	_ok(j.pedir_refuerzo(arg) != null and j.de_bando(arg).size() == n + 1, "se pueden pedir refuerzos")
+
+
+func _humo() -> void:
+	var j := Juego.new(1, false)
+	var a := j.crear("infanteria", Datos.Bando.ARGENTINA, Vector2(31, 20))
+	var b := j.crear("infanteria", Datos.Bando.REINO_UNIDO, Vector2(31, 16))
+	_ok(j.lanzar_humo([a.id], Vector2(31.5, 18.5)) == a and a.humos == 1, "se lanza humo y se gasta una granada")
+	_correr(j, 6.0)
+	_ok(a.vida == 160.0 and b.vida == 160.0, "a través del humo no se disparan")
+	_correr(j, Juego.DURACION_HUMO)
+	_ok(j.humos.is_empty() and b.vida < 160.0, "cuando se disipa vuelven a dispararse")
+	_ok(j.lanzar_humo([a.id], Vector2(31, 40)) == null, "no llega más allá de su alcance")
 
 
 func _partidas_completas() -> void:

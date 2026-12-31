@@ -11,7 +11,7 @@ const DEMORA_AEREA := 4.0
 const ASENTARSE := 1.5
 const TIEMPO_CAVAR := 12.0
 const COSTO_POSICION := 15.0
-const COBERTURA_POSICION := 0.48
+const COBERTURA_POSICION := 0.63
 const COSTO_REFUERZO := 80.0
 const MAX_REFUERZOS := 3
 const RADIO_DEPOSITO := 4.0
@@ -20,6 +20,9 @@ const CARGA_CAMION := 120.0
 ## Suministros que cuesta llenar la munición de una unidad desde cero.
 const COSTO_MUNICION := 20.0
 const CONSUMO_COMBUSTIBLE := 1.6
+const ALCANCE_HUMO := 7.0
+const RADIO_HUMO := 1.8
+const DURACION_HUMO := 22.0
 
 var mapa := Mapa.new()
 var unidades: Array[Unidad] = []
@@ -36,6 +39,8 @@ var depositos := {
 }
 ## Posiciones defensivas cavadas: {"pos", "bando"}.
 var posiciones: Array[Dictionary] = []
+## Cortinas de humo activas: {"pos", "resta"}.
+var humos: Array[Dictionary] = []
 var refuerzos := {Datos.Bando.ARGENTINA: 0, Datos.Bando.REINO_UNIDO: 0}
 ## Sucesos del último paso, para dibujar y avisar.
 var sucesos: Array[Dictionary] = []
@@ -98,6 +103,7 @@ func crear(tipo: String, bando: int, donde: Vector2) -> Unidad:
 	u.destino = u.pos
 	u.vida = u.ficha()["vida"]
 	u.municion = u.ficha()["municion"]
+	u.humos = u.ficha().get("humos", 0)
 	u.combustible = u.ficha()["combustible"]
 	u.carga = CARGA_CAMION if tipo == "camion" else 0.0
 	u.detenida = ASENTARSE
@@ -178,6 +184,29 @@ func ordenar_cavar(ids: Array) -> int:
 	return n
 
 
+## La unidad elegida más cercana con granadas lanza humo sobre el punto.
+func lanzar_humo(ids: Array, donde: Vector2) -> Unidad:
+	var mejor: Unidad = null
+	for id in ids:
+		var u := unidad(id)
+		if u == null or u.humos <= 0 or u.pos.distance_to(donde) > ALCANCE_HUMO:
+			continue
+		if mejor == null or u.pos.distance_to(donde) < mejor.pos.distance_to(donde):
+			mejor = u
+	if mejor != null:
+		mejor.humos -= 1
+		humos.append({"pos": donde, "resta": DURACION_HUMO})
+		sucesos.append({"clase": "humo", "bando": mejor.bando, "desde": mejor.pos, "pos": donde})
+	return mejor
+
+
+## El humo corta la línea de tiro directo, para los dos bandos.
+func hay_linea(desde: Vector2, hasta: Vector2) -> bool:
+	return not humos.any(func(h):
+		var cerca := Geometry2D.get_closest_point_to_segment(h.pos, desde, hasta)
+		return cerca.distance_to(h.pos) < RADIO_HUMO and desde.distance_to(hasta) > 1.5)
+
+
 ## Trae una sección de infantería al depósito propio.
 func pedir_refuerzo(bando: int) -> Unidad:
 	var d: Dictionary = depositos[bando]
@@ -216,6 +245,9 @@ func paso(dt: float) -> void:
 		if u.viva():
 			_actuar(u, dt)
 	_separar(dt)
+	for h in humos:
+		h.resta -= dt
+	humos = humos.filter(func(h): return h.resta > 0.0)
 	_logistica(dt)
 	_resolver_aereos(dt)
 	_objetivos(dt)
@@ -235,7 +267,7 @@ func _actuar(u: Unidad, dt: float) -> void:
 		if blanco == null:
 			u.orden = Unidad.Orden.QUIETA
 			u.objetivo = 0
-		elif en_alcance(u, blanco) and se_ve(u.bando, blanco):
+		elif en_alcance(u, blanco) and se_ve(u.bando, blanco) and (f["indirecto"] or hay_linea(u.pos, blanco.pos)):
 			u.camino = PackedVector2Array()
 		elif u.camino.is_empty() or u.destino.distance_to(blanco.pos) > 2.0:
 			u.camino = mapa.camino(u.pos, blanco.pos)
@@ -244,7 +276,8 @@ func _actuar(u: Unidad, dt: float) -> void:
 	if u.orden != Unidad.Orden.MOVER and u.cavando < 0.0 and u.municion > 0:
 		if blanco == null or u.orden != Unidad.Orden.ATACAR:
 			blanco = _buscar_blanco(u)
-		if blanco != null and en_alcance(u, blanco) and se_ve(u.bando, blanco):
+		if blanco != null and en_alcance(u, blanco) and se_ve(u.bando, blanco) \
+				and (f["indirecto"] or hay_linea(u.pos, blanco.pos)):
 			_disparar(u, blanco)
 			if u.orden == Unidad.Orden.AVANZAR:
 				u.detenida += dt
@@ -291,6 +324,8 @@ func _buscar_blanco(u: Unidad) -> Unidad:
 	var mejor_d := INF
 	for v in unidades:
 		if v.bando == u.bando or not v.viva() or not en_alcance(u, v) or not se_ve(u.bando, v):
+			continue
+		if not u.ficha()["indirecto"] and not hay_linea(u.pos, v.pos):
 			continue
 		# Las armas de área no eligen solas un blanco pegado a tropas propias.
 		var area: float = u.ficha()["area"]

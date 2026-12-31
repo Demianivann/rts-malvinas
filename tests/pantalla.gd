@@ -123,6 +123,14 @@ func _correr() -> void:
 	await _boton("refuerzo")
 	_ok(main.juego.depositos[Datos.Bando.ARGENTINA].suministros == antes - Juego.COSTO_REFUERZO, "botón Refuerzo")
 
+	await _tocar(main.hud._por_id[u.id].get_global_rect().get_center())
+	_ok(main.seleccion == [u.id], "tocar una tarjeta elige la unidad")
+	await _boton("humo")
+	await _tocar(_en_pantalla(u) + Vector2(120, 0))
+	_ok(main.juego.humos.size() == 1, "botón Humo y toque en el terreno")
+	await create_timer(2.0).timeout
+	await _capturar("2c_humo")
+
 	var clic := InputEventMouseButton.new()
 	clic.button_index = MOUSE_BUTTON_RIGHT
 	clic.position = destino
@@ -163,5 +171,18 @@ func _correr() -> void:
 	main.camara.foco = Vector2(24, 40)
 	main.camara.aplicar()
 	await _capturar("5_vista_general")
+	# Modo liviano: se elige en el menú y se aplica a la partida siguiente.
+	var habia_altos := Opciones.activa("graficos")
+	if habia_altos:
+		Opciones.cambiar("graficos")
+	main.empezar(Datos.Bando.REINO_UNIDO, 3)
+	await _cuadros(10)
+	_ok(main.terreno.liviano and root.scaling_3d_scale < 1.0, "gráficos bajos")
+	await _capturar("6_bajos")
+	print("    dibujo en bajos: %d llamadas, %d primitivas" % [
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	if habia_altos:
+		Opciones.cambiar("graficos")
 	print("FALLAS: %d" % fallas)
 	quit(1 if fallas else 0)

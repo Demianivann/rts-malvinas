@@ -25,7 +25,7 @@ func _temporal(n: Node3D, segundos: float) -> void:
 
 
 func _nube(pos: Vector3, cantidad: int, vida: float, color: Color, tam: float, vel: float,
-		gravedad: float, brillo: bool = false, explosiva: float = 0.95) -> CPUParticles3D:
+		gravedad: float, brillo: bool = false, explosiva: float = 0.95, temporal: bool = true) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.position = pos
 	p.one_shot = true
@@ -58,7 +58,10 @@ func _nube(pos: Vector3, cantidad: int, vida: float, color: Color, tam: float, v
 	rampa.set_color(0, color)
 	rampa.set_color(1, Color(color.r, color.g, color.b, 0.0))
 	p.color_ramp = rampa
-	_temporal(p, vida + 0.3)
+	if temporal:
+		_temporal(p, vida + 0.3)
+	else:
+		add_child(p)
 	p.emitting = true
 	return p
 
@@ -94,6 +97,22 @@ func _crater(p: Vector2, radio: float) -> void:
 	disco.material_override = m
 	disco.position = terreno.punto(p, 0.04)
 	_temporal(disco, 60.0)
+
+
+## Cortina de humo que se mantiene mientras dure en la simulación.
+func cortina(p: Vector2, segundos: float) -> void:
+	var base := terreno.punto(p, 0.3)
+	var humo := _nube(base, 34, 5.0, Color(0.78, 0.79, 0.77, 0.85), 1.5, 0.7, 0.12, false, 0.0, false)
+	humo.one_shot = false
+	humo.spread = 85.0
+	humo.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	humo.emission_sphere_radius = 1.1
+	humo.preprocess = 1.0
+	var t := humo.create_tween()
+	t.tween_interval(maxf(0.1, segundos - 4.0))
+	t.tween_callback(func(): humo.emitting = false)
+	t.tween_interval(5.0)
+	t.tween_callback(humo.queue_free)
 
 
 ## Trazante que viaja del arma al blanco, con fogonazo y polvo.

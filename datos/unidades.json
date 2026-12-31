@@ -1,6 +1,6 @@
 {
   "_aviso": "Todos los números son VALORES DE BALANCE del prototipo, no datos históricos. Ver docs/catalogo.md.",
-  "infanteria":    {"nombre": "Sección de infantería", "sigla": "INF", "vida": 160, "vel": 0.7, "vista": 8, "alcance": 5, "minimo": 0, "dano": 7, "cadencia": 1.0, "supresion": 6, "area": 0, "indirecto": false, "municion": 90, "combustible": 0, "cava": true},
+  "infanteria":    {"nombre": "Sección de infantería", "sigla": "INF", "vida": 160, "vel": 0.7, "vista": 8, "alcance": 5, "minimo": 0, "dano": 7, "cadencia": 1.0, "supresion": 6, "area": 0, "indirecto": false, "municion": 90, "combustible": 0, "cava": true, "humos": 2},
   "ametralladora": {"nombre": "Ametralladora", "sigla": "AME", "vida": 110, "vel": 0.5, "vista": 8, "alcance": 7, "minimo": 0, "dano": 6, "cadencia": 0.6, "supresion": 16, "area": 0, "indirecto": false, "municion": 120, "combustible": 0, "cava": true},
   "mortero":       {"nombre": "Mortero", "sigla": "MOR", "vida": 90, "vel": 0.45, "vista": 6, "alcance": 13, "minimo": 3, "dano": 22, "cadencia": 5.0, "supresion": 30, "area": 1.4, "indirecto": true, "municion": 24, "combustible": 0, "cava": true},
   "artilleria":    {"nombre": "Cañón de 105 mm", "sigla": "ART", "vida": 120, "vel": 0.22, "vista": 5, "alcance": 24, "minimo": 6, "dano": 34, "cadencia": 9.0, "supresion": 35, "area": 1.8, "indirecto": true, "municion": 20, "combustible": 0, "cava": false},

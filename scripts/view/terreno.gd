@@ -98,6 +98,8 @@ void fragment() {
 """
 
 var mapa: Mapa
+## Sin matas de pasto ni sombras, para equipos modestos.
+var liviano := false
 var _alturas := PackedFloat32Array()
 var _an := Mapa.ANCHO * F + 1
 var _al := Mapa.ALTO * F + 1
@@ -320,7 +322,8 @@ func _ambientar() -> void:
 					_sumar(matas, azar, x, y, 0.7, 1.25)
 			if t == Mapa.Terreno.CASAS and (x * 3 + y * 5) % 4 == 0:
 				_casa(azar, Vector2(x + 0.5, y + 0.5))
-	_sembrar(Modelos.mata_pasto(), pastos, false)
+	if not liviano:
+		_sembrar(Modelos.mata_pasto(), pastos, false)
 	_sembrar(Modelos.roca(), rocas, true)
 	_sembrar(Modelos.aulaga(), matas, true)
 	_huellas()

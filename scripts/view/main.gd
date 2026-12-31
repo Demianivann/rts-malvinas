@@ -15,6 +15,7 @@ var terreno: Terreno3D
 var camara: CamaraRTS
 var efectos: Efectos
 var trayectos: Trayectos
+var sonido := Sonido.new()
 var hud := Hud.new()
 var recuadro := ReferenceRect.new()
 
@@ -35,6 +36,8 @@ var _raton := false
 func _ready() -> void:
 	add_child(mundo)
 	add_child(hud)
+	add_child(sonido)
+	hud.tarjeta.connect(_elegir_tarjeta)
 	recuadro.editor_only = false
 	recuadro.border_color = Color("f2e86d")
 	recuadro.border_width = 2.0
@@ -80,7 +83,14 @@ func empezar(bando: int, semilla: int = -1) -> void:
 	sol.directional_shadow_max_distance = 55.0
 	mundo.add_child(sol)
 
+	var altos := Opciones.activa("graficos")
+	sol.shadow_enabled = altos
+	get_viewport().scaling_3d_scale = 1.0 if altos else 0.75
+	sonido.activo = Opciones.activa("sonido")
+	sonido.ambiente(true)
+
 	terreno = Terreno3D.new()
+	terreno.liviano = not altos
 	mundo.add_child(terreno)
 	terreno.construir(juego.mapa)
 	camara = CamaraRTS.new()
@@ -104,7 +114,7 @@ func empezar(bando: int, semilla: int = -1) -> void:
 	hud.cerrar_panel()
 	hud.mostrar_juego(true)
 	hud.minimapa.preparar(juego, jugador)
-	for n in ["caja", "marcha", "aereo", "pausa"]:
+	for n in ["caja", "marcha", "aereo", "pausa", "humo"]:
 		hud.boton(n).button_pressed = false
 	hud.avisar("Defendé Pradera del Ganso hasta que se acabe el tiempo" if bando == Juego.DEFENSOR
 		else "Tomá Pradera del Ganso y sostenela 30 segundos")
@@ -112,6 +122,8 @@ func empezar(bando: int, semilla: int = -1) -> void:
 
 
 func _limpiar() -> void:
+	hud.limpiar_tarjetas()
+	sonido.ambiente(false)
 	for h in mundo.get_children():
 		mundo.remove_child(h)
 		h.queue_free()
@@ -205,6 +217,8 @@ func _sincronizar() -> void:
 		f.visible = juego.se_ve(jugador, u)
 		f.actualizar(u, u.id in seleccion, u.bando == jugador)
 	trayectos.actualizar(juego, seleccion)
+	hud.tarjetas(juego.de_bando(jugador), seleccion)
+	hud.ficha(seleccion, juego)
 	# Posiciones cavadas: las enemigas solo si están a la vista.
 	if juego.posiciones.size() > _posiciones_dibujadas:
 		for i in range(_posiciones_dibujadas, juego.posiciones.size()):
@@ -253,6 +267,10 @@ func _estado() -> void:
 	if listo > 0.0:
 		hud.boton("aereo").button_pressed = false
 	hud.boton("cavar").disabled = seleccion.is_empty()
+	var con_humo := seleccion.any(func(id): return juego.unidad(id) != null and juego.unidad(id).humos > 0)
+	hud.boton("humo").disabled = not con_humo
+	if not con_humo:
+		hud.boton("humo").button_pressed = false
 	hud.boton("alto").disabled = seleccion.is_empty()
 	var quedan: int = Juego.MAX_REFUERZOS - juego.refuerzos[jugador]
 	hud.boton("refuerzo").text = "Refuerzo (%d)" % quedan
@@ -271,6 +289,11 @@ func _efectos() -> void:
 				var ve_desde := juego.celda_visible(jugador, Mapa.celda_de(s.desde))
 				var ve_hasta := juego.celda_visible(jugador, Mapa.celda_de(s.hasta))
 				_orientar(s.desde, s.hasta)
+				if ve_desde or ve_hasta:
+					var arma := "canon" if s.area > 0.0 else _arma_en(s.desde)
+					sonido.sonar(arma, _cercania(s.desde if ve_desde else s.hasta))
+				if s.area > 0.0 and ve_hasta:
+					sonido.sonar("explosion", _cercania(s.hasta))
 				if s.area > 0.0:
 					if ve_hasta:
 						efectos.proyectil(s.desde if ve_desde else s.hasta + (s.desde - s.hasta).limit_length(5.0), s.hasta, s.area)
@@ -278,18 +301,46 @@ func _efectos() -> void:
 					efectos.disparo(s.desde, s.hasta)
 			"bomba":
 				efectos.explosion(s.pos, 2.0)
+				sonido.sonar("explosion", _cercania(s.pos))
 			"aereo":
 				if s.bando == jugador:
 					efectos.avion(s.pos, s.bando, Juego.DEMORA_AEREA)
 					hud.avisar("%s en camino" % Datos.BANDOS[s.bando].avion)
+					sonido.sonar("avion", 0.8)
 			"abortado":
 				if s.bando == jugador:
 					hud.avisar("La antiaérea hizo abortar la pasada")
+			"humo":
+				if s.bando == jugador or juego.celda_visible(jugador, Mapa.celda_de(s.pos)):
+					efectos.cortina(s.pos, Juego.DURACION_HUMO)
+					sonido.sonar("humo", _cercania(s.pos))
 			"darwin":
 				hud.avisar("Las fuerzas británicas tomaron Darwin")
 			"baja":
 				if s.bando == jugador:
 					hud.avisar("%s fuera de combate" % Datos.tipos()[s.tipo].nombre)
+
+
+func _cercania(p: Vector2) -> float:
+	return 1.0 - p.distance_to(camara.foco) / (camara.distancia * 1.4)
+
+
+func _arma_en(p: Vector2) -> String:
+	for u in juego.unidades:
+		if u.pos == p:
+			return "ametralladora" if u.tipo == "ametralladora" or u.tipo == "antiaerea" else "fusil"
+	return "fusil"
+
+
+## Tocar una tarjeta elige la unidad; volver a tocarla centra la cámara.
+func _elegir_tarjeta(id: int) -> void:
+	var u := juego.unidad(id)
+	if u == null:
+		return
+	if seleccion == [id]:
+		camara.foco = u.pos
+		camara.aplicar()
+	seleccion = [id]
 
 
 ## La unidad que dispara mira hacia su blanco.
@@ -323,6 +374,10 @@ func _accion(nombre: String) -> void:
 		"aereo":
 			if hud.boton("aereo").button_pressed:
 				hud.avisar("Tocá el blanco del ataque aéreo")
+		"humo":
+			if hud.boton("humo").button_pressed:
+				hud.boton("aereo").button_pressed = false
+				hud.avisar("Tocá dónde tirar el humo")
 		"pausa":
 			pausado = hud.boton("pausa").button_pressed
 
@@ -346,6 +401,12 @@ func tocar(pantalla: Vector2, ordenar: bool = true) -> void:
 	if hud.boton("aereo").button_pressed:
 		juego.pedir_aereo(jugador, camara.en_mapa(pantalla))
 		hud.boton("aereo").button_pressed = false
+		return
+	if hud.boton("humo").button_pressed:
+		if juego.lanzar_humo(seleccion, camara.en_mapa(pantalla)) == null:
+			hud.avisar("Fuera de alcance: el humo llega cerca de la sección")
+		hud.boton("humo").button_pressed = false
+		_efectos()
 		return
 	var u := _unidad_en(pantalla)
 	if u != null and u.bando == jugador:

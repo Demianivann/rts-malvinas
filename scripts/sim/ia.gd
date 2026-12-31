@@ -28,6 +28,8 @@ func paso(juego: Juego, dt: float) -> void:
 	_apoyo_aereo(juego, vistas)
 	_logistica(juego, propias)
 	if bando == Juego.ATACANTE:
+		_cubrirse(juego, propias, vistas)
+	if bando == Juego.ATACANTE:
 		_atacar(juego, propias)
 	else:
 		_defender(juego, propias, vistas)
@@ -67,6 +69,18 @@ func _defender(juego: Juego, propias: Array[Unidad], vistas: Array) -> void:
 	for u in propias:
 		if u.tipo == "infanteria" and u.orden == Unidad.Orden.QUIETA and u.pos.distance_to(amenaza.pos) < 16.0:
 			juego.ordenar_mover([u.id], amenaza.pos)
+
+
+## Si una sección queda suprimida, tira humo entre ella y el enemigo.
+func _cubrirse(juego: Juego, propias: Array[Unidad], vistas: Array) -> void:
+	for u in propias:
+		if not u.suprimida() or u.humos <= 0:
+			continue
+		for v in vistas:
+			var d: float = u.pos.distance_to(v.pos)
+			if d < 8.0 and d > 3.0 and juego.hay_linea(u.pos, v.pos):
+				juego.lanzar_humo([u.id], u.pos.move_toward(v.pos, d * 0.5))
+				return
 
 
 ## Pide refuerzos y manda el camión a quien tiene poca munición.
